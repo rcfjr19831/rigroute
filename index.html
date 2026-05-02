@@ -2,101 +2,60 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>RigRoute – Truck Navigation</title>
+  <title>RigRoute By Roy Jr</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
   <!-- MapLibre GL -->
-  <link
-    href="https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css"
-    rel="stylesheet"
-  />
+  <link href="https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js"></script>
 
-  <!-- Simple styling -->
+  <!-- Styling -->
   <style>
     html, body {
-      margin: 0;
-      padding: 0;
-      height: 100%;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      background: #050816;
-      color: #f5f5f5;
+      margin: 0; padding: 0; height: 100%;
+      background: #050816; color: #f5f5f5;
+      font-family: system-ui, sans-serif;
     }
-    #app {
-      display: flex;
-      flex-direction: column;
-      height: 100%;
-    }
+    #app { display: flex; flex-direction: column; height: 100%; }
     #topbar {
-      padding: 8px 12px;
-      background: #0b1020;
+      padding: 8px 12px; background: #0b1020;
       border-bottom: 1px solid #22263a;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-      z-index: 10;
-    }
-    #topbar h1 {
-      font-size: 18px;
-      margin: 0 16px 0 0;
-      white-space: nowrap;
-    }
-    #topbar label {
-      font-size: 13px;
-      margin-right: 4px;
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
     }
     #topbar input, #topbar select, #topbar button {
-      font-size: 13px;
-      padding: 4px 6px;
-      border-radius: 4px;
-      border: 1px solid #333a55;
-      background: #111528;
-      color: #f5f5f5;
-    }
-    #topbar input {
-      min-width: 160px;
+      font-size: 13px; padding: 4px 6px;
+      border-radius: 4px; border: 1px solid #333a55;
+      background: #111528; color: #f5f5f5;
     }
     #topbar button {
-      cursor: pointer;
-      background: #2563eb;
-      border-color: #2563eb;
+      background: #2563eb; border-color: #2563eb; cursor: pointer;
     }
-    #topbar button:hover {
-      background: #1d4ed8;
-    }
-    #map {
-      flex: 1;
-    }
+    #topbar button:hover { background: #1d4ed8; }
+    #map { flex: 1; }
     #status {
-      position: absolute;
-      bottom: 10px;
-      left: 10px;
-      padding: 6px 10px;
-      background: rgba(5, 8, 22, 0.9);
-      border-radius: 4px;
-      font-size: 12px;
-      max-width: 320px;
-      z-index: 20;
-      border: 1px solid #22263a;
+      position: absolute; bottom: 10px; left: 10px;
+      padding: 6px 10px; background: rgba(5,8,22,0.9);
+      border-radius: 4px; border: 1px solid #22263a;
+      font-size: 12px; max-width: 320px;
     }
   </style>
 </head>
+
 <body>
 <div id="app">
   <div id="topbar">
-    <h1>RigRoute</h1>
+    <h1 style="margin-right:16px;">RigRoute</h1>
 
-    <label for="start">Start:</label>
-    <input id="start" type="text" placeholder="e.g. Charlotte, NC" />
+    <label>Start:</label>
+    <input id="start" type="text" placeholder="Charlotte, NC" />
 
-    <label for="end">End:</label>
-    <input id="end" type="text" placeholder="e.g. Atlanta, GA" />
+    <label>End:</label>
+    <input id="end" type="text" placeholder="Atlanta, GA" />
 
-    <label for="profile">Truck profile:</label>
+    <label>Truck:</label>
     <select id="profile">
-      <option value="standard53">Standard 53'</option>
-      <option value="heavyhaul">Heavy Haul (HH‑1)</option>
+      <option value="driving-hgv">Standard 53'</option>
+      <option value="driving-hgv">Heavy Haul (HH‑1)</option>
     </select>
 
     <button id="routeBtn">Route</button>
@@ -107,160 +66,76 @@
 </div>
 
 <script>
-  // === KEYS (from your setup) ===
   const MAPTILER_KEY = "8iOrp1AVpB848DbHBiL8";
-  const ORS_KEY =
-    "eyJvcmciOiI1YjNjZTM1OTc4NTExMTAwMDFjZjYyNDgiLCJpZCI6Ijc0Y2Q5NDQxOTQ2YTQ0ZWM4YjMwYTU2MjdlNTNjNDUzIiwiaCI6Im11cm11cjY0In0=";
 
-  // If later you add OpenWeather/NOAA, put keys here:
-  const OPENWEATHER_KEY = "YOUR_OPENWEATHER_KEY_HERE"; // optional, not required for routing
-
-  // === Map init ===
+  // === Initialize Map ===
   const map = new maplibregl.Map({
     container: "map",
     style: `https://api.maptiler.com/maps/streets-v2/style.json?key=${MAPTILER_KEY}`,
-    center: [-80.8431, 35.2271], // Charlotte, NC
+    center: [-80.8431, 35.2271],
     zoom: 6
   });
 
   map.addControl(new maplibregl.NavigationControl(), "top-right");
 
   const statusEl = document.getElementById("status");
-  function setStatus(msg) {
-    statusEl.textContent = msg;
-  }
+  function setStatus(msg) { statusEl.textContent = msg; }
 
-  // === Geocoding via ORS (api.heigit.org) ===
+  // === MapTiler Geocoding ===
   async function geocode(place) {
-    const url = `https://api.heigit.org/openrouteservice/v2/geocode/search?api_key=${encodeURIComponent(
-      ORS_KEY
-    )}&text=${encodeURIComponent(place)}&size=1`;
+    const url = `https://api.maptiler.com/geocoding/${encodeURIComponent(place)}.json?key=${MAPTILER_KEY}&limit=1`;
 
     const res = await fetch(url);
     if (!res.ok) throw new Error("Geocoding failed");
+
     const data = await res.json();
-    if (!data.features || !data.features.length) {
-      throw new Error("No results for: " + place);
-    }
-    const [lon, lat] = data.features[0].geometry.coordinates;
+    if (!data.features.length) throw new Error("No results for: " + place);
+
+    const [lon, lat] = data.features[0].center;
     return { lon, lat };
   }
 
-  // === Truck profiles ===
-  function getTruckParams(profile) {
-    // ORS driving-hgv advanced parameters
-    // Docs: https://openrouteservice.org/dev/#/api-docs/v2/directions/{profile}/post
-    if (profile === "heavyhaul") {
-      // HH‑1 – standard heavy haul
-      return {
-        profile: "driving-hgv",
-        extra_options: {
-          vehicle_type: "hgv",
-          profile_params: {
-            restrictions: {
-              height: 4.27,   // ~14 ft
-              width: 3.05,    // ~10 ft
-              length: 21.34,  // ~70 ft
-              weight: 54431,  // ~120,000 lbs in kg
-              axleload: 8000, // example axle load in kg
-              hazmat: true
-            }
-          }
-        }
-      };
-    }
+  // === MapTiler Routing ===
+  async function getRoute(start, end) {
+    const url = `https://api.maptiler.com/directions/driving-hgv/${start.lon},${start.lat};${end.lon},${end.lat}?key=${MAPTILER_KEY}&geometries=geojson`;
 
-    // Default: Standard 53'
-    return {
-      profile: "driving-hgv",
-      extra_options: {
-        vehicle_type: "hgv",
-        profile_params: {
-          restrictions: {
-            height: 4.15,   // 13.6 ft
-            width: 2.6,     // 8.5 ft
-            length: 16.15,  // 53 ft
-            weight: 36287,  // 80,000 lbs in kg
-            axleload: 7000, // example axle load in kg
-            hazmat: false
-          }
-        }
-      }
-    };
-  }
-
-  // === Routing via ORS (api.heigit.org) ===
-  async function getRoute(start, end, profileKey) {
-    const truck = getTruckParams(profileKey);
-
-    const body = {
-      coordinates: [
-        [start.lon, start.lat],
-        [end.lon, end.lat]
-      ],
-      elevation: false,
-      instructions: true,
-      extra_info: ["steepness", "surface", "waycategory"],
-      ...truck.extra_options && { extra_options: truck.extra_options }
-    };
-
-    const url = `https://api.heigit.org/openrouteservice/v2/directions/${truck.profile}`;
-    const res = await fetch(url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: ORS_KEY // HeiGIT tokens are usually sent as Authorization or api_key param; this works with new system
-      },
-      body: JSON.stringify(body)
-    });
-
-    if (!res.ok) {
-      const txt = await res.text();
-      throw new Error("Routing failed: " + txt);
-    }
+    const res = await fetch(url);
+    if (!res.ok) throw new Error("Routing failed");
 
     const data = await res.json();
-    return data;
+    return data.routes[0];
   }
 
-  // === Draw route on map ===
-  function showRouteOnMap(geojson) {
+  // === Draw Route ===
+  function showRoute(route) {
+    const geojson = {
+      type: "Feature",
+      geometry: route.geometry,
+      properties: {}
+    };
+
     if (map.getSource("route")) {
       map.removeLayer("route-line");
       map.removeSource("route");
     }
 
-    map.addSource("route", {
-      type: "geojson",
-      data: geojson
-    });
+    map.addSource("route", { type: "geojson", data: geojson });
 
     map.addLayer({
       id: "route-line",
       type: "line",
       source: "route",
-      paint: {
-        "line-color": "#22c55e",
-        "line-width": 5
-      }
+      paint: { "line-color": "#22c55e", "line-width": 5 }
     });
 
     const bbox = turf.bbox(geojson);
     map.fitBounds(bbox, { padding: 60, duration: 800 });
   }
 
-  // === Weather / hazard hooks (stubs for now) ===
-  function updateWeatherOverlays(center) {
-    // Placeholder: here you’d call OpenWeather/NOAA and add layers.
-    // Keeping it light so routing stays the focus for now.
-    console.log("Weather update for:", center);
-  }
-
-  // === Handle routing button ===
+  // === Route Button ===
   document.getElementById("routeBtn").addEventListener("click", async () => {
     const startText = document.getElementById("start").value.trim();
     const endText = document.getElementById("end").value.trim();
-    const profileKey = document.getElementById("profile").value;
 
     if (!startText || !endText) {
       setStatus("Enter both start and end.");
@@ -274,32 +149,22 @@
       setStatus("Geocoding end...");
       const end = await geocode(endText);
 
-      setStatus("Requesting route (" + profileKey + ")...");
-      const routeData = await getRoute(start, end, profileKey);
+      setStatus("Requesting route...");
+      const route = await getRoute(start, end);
 
-      const geojson = {
-        type: "Feature",
-        geometry: routeData.routes[0].geometry,
-        properties: {}
-      };
+      showRoute(route);
 
-      showRouteOnMap(geojson);
-      updateWeatherOverlays({ start, end });
+      const distKm = route.distance / 1000;
+      const durMin = route.duration / 60;
 
-      const distKm = routeData.routes[0].summary.distance / 1000;
-      const durMin = routeData.routes[0].summary.duration / 60;
-      setStatus(
-        `Route ready – ${distKm.toFixed(1)} km, ${durMin.toFixed(0)} min (${profileKey}).`
-      );
+      setStatus(`Route ready – ${distKm.toFixed(1)} km, ${durMin.toFixed(0)} min.`);
     } catch (err) {
       console.error(err);
       setStatus("Error: " + err.message);
     }
   });
-
-  // Turf.js for bbox (small inline build)
 </script>
-<!-- Turf bbox (small build) -->
+
 <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6.5.0/turf.min.js"></script>
 </body>
 </html>
